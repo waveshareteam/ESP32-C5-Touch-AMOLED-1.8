@@ -4,7 +4,7 @@
   <p><a href="README.md">English</a> | <strong>简体中文</strong></p>
   <p>
     <a href="https://github.com/waveshareteam/ESP32-C5-Touch-Amoled-1.8/actions/workflows/build.yml"><img alt="Build" src="https://github.com/waveshareteam/ESP32-C5-Touch-Amoled-1.8/actions/workflows/build.yml/badge.svg"></a>
-    <a href="firmware/"><img alt="Release" src="https://img.shields.io/badge/release-unpublished-lightgrey"></a>
+    <a href="https://github.com/waveshareteam/ESP32-C5-Touch-AMOLED-1.8/releases/tag/factory-v0.1.5-20261222"><img alt="Release factory-v0.1.5-20261222" src="https://img.shields.io/badge/release-factory--v0.1.5--20261222-blue"></a>
     <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-blue"></a>
   </p>
   <p>
