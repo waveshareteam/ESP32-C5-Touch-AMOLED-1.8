@@ -14,7 +14,7 @@
     <a href="examples/arduino/examples/">🔧 Arduino</a> &middot;
     <a href="https://docs.waveshare.com/ESP32-C5/">📖 Documentation</a>
   </p>
-  <p><img src="docs/images/ESP32-C5-Touch-Amoled-1.8-produce-01.webp" alt="ESP32-C5-Touch-AMOLED-1.8" width="500"></p>
+  <p><img src="docs/images/ESP32-C5-Touch-AMOLED-1.8-product.png" alt="ESP32-C5-Touch-AMOLED-1.8" width="500"></p>
 </div>
 
 <!-- Public repository metadata -->
