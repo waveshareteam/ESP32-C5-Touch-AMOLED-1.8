@@ -1,0 +1,6 @@
+version: "1.0.0"
+dependencies:
+  idf: ">=5.5,<6.1"
+  espressif/esp_audio_simple_player:
+    version: "^1.0.0"
+  espressif/esp_board_manager: "==0.7.5"

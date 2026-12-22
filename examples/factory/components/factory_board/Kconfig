@@ -1,0 +1,15 @@
+menu "C5 factory board"
+    config FACTORY_MIC_SLOT
+        int "ES8311 microphone PCM slot"
+        range 0 1
+        default 0
+        help
+            Select the physical I2S slot after checking the board with the audio loopback example.
+    config FACTORY_AEC_REFERENCE_DELAY_MS
+        int "AEC playback reference delay in milliseconds"
+        range 0 100
+        default 30
+        help
+            Initial alignment between the ES8311 microphone and DAC reference.
+            Tune on the target board with actual playback and speech.
+endmenu

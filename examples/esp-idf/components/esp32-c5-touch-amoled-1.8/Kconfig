@@ -1,0 +1,14 @@
+menu "Board Config"
+
+
+
+    
+    config BSP_SDSPI_MAX_FREQ_KHZ
+        int "Maximum SD SPI clock (kHz)"
+        range 400 20000
+        default 400
+        help
+            The SD driver still probes at 400 kHz. The factory app uses a
+            faster transfer clock for SD media on the shared QSPI bus.
+
+endmenu

@@ -1,0 +1,107 @@
+# Custom entries describe wiring for the application adapters.
+# init_skip defers device initialization until those adapters are available.
+devices:
+  - name: gpio_expander
+    chip: tca9554
+    type: custom
+    version: 1.0.0
+    init_skip: true
+    config:
+      address: 0x20
+      frequency: 400000
+      lcd_reset_pin: 1
+      sd_cs_pin: 2
+      pa_enable_pin: 3
+      imu_interrupt_pin: 6
+    peripherals:
+      - name: i2c_master
+
+  - name: display_lcd
+    chip: co5300
+    type: custom
+    version: 1.0.0
+    init_skip: true
+    config:
+      width: 368
+      height: 448
+      x_gap: 16
+      bits_per_pixel: 16
+      pclk_hz: 40000000
+      cs_gpio: 10
+      quad_mode: true
+    peripherals:
+      - name: spi_display_sd
+      - name: gpio_lcd_te
+
+  - name: lcd_touch
+    type: custom
+    version: 1.0.0
+    init_skip: true
+    config:
+      address: 0x15
+      width: 368
+      height: 448
+    peripherals:
+      - name: i2c_master
+
+  - name: audio_es8311
+    chip: es8311
+    type: custom
+    version: 1.0.0
+    init_skip: true
+    config:
+      address: 0x18
+      frequency: 400000
+      i2s_port: 0
+      sample_rate_hz: 24000
+      sample_bits: 16
+      bclk_gpio: 25
+      ws_gpio: 24
+      din_gpio: 23
+      dout_gpio: 26
+      use_mclk: false
+    peripherals:
+      - name: i2c_master
+
+  - name: fs_sdcard
+    chip: micro_sd
+    type: custom
+    version: 1.0.0
+    init_skip: true
+    config:
+      mode: sdspi
+      cs_expander_pin: 2
+    peripherals:
+      - name: spi_display_sd
+
+  - name: imu_qmi8658
+    chip: qmi8658
+    type: custom
+    version: 1.0.0
+    init_skip: true
+    config:
+      address: 0x6B
+      interrupt_expander_pin: 6
+    peripherals:
+      - name: i2c_master
+
+  - name: rtc_pcf85063
+    chip: pcf85063
+    type: custom
+    version: 1.0.0
+    init_skip: true
+    config:
+      address: 0x51
+    peripherals:
+      - name: i2c_master
+
+  - name: axp2101_power_manager
+    chip: axp2101
+    type: custom
+    version: 1.0.0
+    init_skip: true
+    config:
+      address: 0x34
+      frequency: 400000
+    peripherals:
+      - name: i2c_master

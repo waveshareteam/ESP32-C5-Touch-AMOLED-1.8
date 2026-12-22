@@ -1,0 +1,34 @@
+peripherals:
+  - name: i2c_master
+    type: i2c
+    role: master
+    config:
+      port: 0
+      pins:
+        sda: 8
+        scl: 9
+      enable_internal_pullup: true
+      glitch_count: 7
+
+  # AMOLED and microSD share SPI2. Applications must coordinate bus use.
+  - name: spi_display_sd
+    init_skip: true
+    type: spi
+    role: master
+    config:
+      spi_bus_config:
+        spi_port: SPI2_HOST
+        mosi_io_num: 7
+        miso_io_num: 2
+        quadwp_io_num: 5
+        quadhd_io_num: 4
+        sclk_io_num: 6
+        max_transfer_sz: 247296
+
+  - name: gpio_lcd_te
+    init_skip: true
+    type: gpio
+    role: io
+    config:
+      pin: 1
+      mode: GPIO_MODE_INPUT

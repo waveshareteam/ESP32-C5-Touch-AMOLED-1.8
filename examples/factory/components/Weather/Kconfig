@@ -1,0 +1,17 @@
+menu "C5 factory weather"
+    config FACTORY_WEATHER_API_ID
+        string "Weather API ID"
+        default ""
+    config FACTORY_WEATHER_API_KEY
+        string "Weather API key"
+        default ""
+    config FACTORY_WEATHER_PROVINCE
+        string "Province sent to API (UTF-8)"
+        default "广东"
+    config FACTORY_WEATHER_CITY
+        string "City sent to API (UTF-8)"
+        default "深圳"
+    config FACTORY_WEATHER_CITY_LABEL
+        string "City display name"
+        default "Shenzhen"
+endmenu
