@@ -17,6 +17,8 @@
   <p><img src="docs/images/ESP32-C5-Touch-Amoled-1.8-produce-01.webp" alt="ESP32-C5-Touch-AMOLED-1.8" width="500"></p>
 </div>
 
+<!-- Public repository metadata -->
+
 ---
 
 ## ✨ Overview
