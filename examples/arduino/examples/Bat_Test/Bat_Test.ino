@@ -32,7 +32,10 @@ void setup()
     delay(300);
     Serial.println("Bat_Test: AXP2101");
 
-    Wire.begin(IIC_SDA, IIC_SCL, IIC_FREQ_HZ);
+    if (!Wire.begin(IIC_SDA, IIC_SCL, IIC_FREQ_HZ)) {
+        Serial.println("I2C init failed");
+        while (true) delay(1000);
+    }
 
     // XPowersLib 0.3.x begin() takes no I2C frequency argument (4-param version)
     if (!power.begin(Wire, AXP2101_SLAVE_ADDRESS, IIC_SDA, IIC_SCL)) {

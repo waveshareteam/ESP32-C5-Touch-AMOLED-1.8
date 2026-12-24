@@ -49,9 +49,17 @@ Replace `COMx` with the board's serial port. Erasing Flash clears existing setti
 
 ### ESP-IDF
 
+Each example is a standalone project. Build from its own directory with network access for the first dependency download.
+
 | Example | Feature |
 | --- | --- |
-| [Onboard peripheral tests](examples/esp-idf/01_peripheral_tests/) | Six selectable tests in one project, with audio loopback enabled by default. |
+| [01_Display_Test](examples/esp-idf/01_Display_Test/README.md) | CO5300 color bars and solid colors |
+| [02_IMU_Test](examples/esp-idf/02_IMU_Test/README.md) | QMI8658 acceleration and angular velocity |
+| [03_RTC_Test](examples/esp-idf/03_RTC_Test/README.md) | PCF85063A clock read/write |
+| [04_SD_Test](examples/esp-idf/04_SD_Test/README.md) | TF card mount and file verification |
+| [05_Bat_Test](examples/esp-idf/05_Bat_Test/README.md) | AXP2101 battery and power readings |
+| [06_Audio_Test](examples/esp-idf/06_Audio_Test/README.md) | ES8311 record and playback |
+| [07_LVGL_Test](examples/esp-idf/07_LVGL_Test/README.md) | LVGL 9.5 Widgets Demo |
 
 ### Arduino
 
@@ -63,16 +71,19 @@ Replace `COMx` with the board's serial port. Erasing Flash clears existing setti
 | [RTC_Test](examples/arduino/examples/RTC_Test/) | Read the date and time from the PCF85063 RTC. |
 | [SD_Test](examples/arduino/examples/SD_Test/) | Mount a microSD card over SPI and test file I/O. |
 | [Bat_Test](examples/arduino/examples/Bat_Test/) | Read battery and charging information from the AXP2101 PMU. |
-| [Audio_Test](examples/arduino/examples/Audio_Test/) | Loop microphone audio through the ES8311 to the speaker at 24 kHz with 16-bit mono samples. |
+| [Audio_Test](examples/arduino/examples/Audio_Test/) | Record for two seconds and play back for two seconds using the ES8311 at 24 kHz, PCM16. |
+| [LVGL_Test](examples/arduino/examples/LVGL_Test/README.md) | Official LVGL 9.5 Widgets Demo with Profile, Analytics and Shop tabs. |
 
 ## 🛠️ Development Environment
 
 | Framework | Configured version | Examples |
 | --- | --- | ---: |
-| ESP-IDF | `v5.5.6`, `v6.0.3` | 1 |
-| Arduino-ESP32 | `3.3.10` | 7 |
+| ESP-IDF | `v5.5.6`, `v6.0.3` | 7 |
+| Arduino-ESP32 | `3.3.10` | 8 |
 
 ## 📚 Resources
+
+- [Schematic (PDF)](hardware/schematic/ESP32-C5-Touch-AMOLED-1.8-schematic.pdf)
 
 - [ESP32-C5 datasheet](https://documentation.espressif.com/esp32-c5_datasheet_en.pdf)
 - [ESP-IDF programming guide](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c5/)

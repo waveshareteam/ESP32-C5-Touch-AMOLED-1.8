@@ -1,4 +1,4 @@
-/* ESP32-C5-Touch-AMOLED-1.8: microphone -> speaker, matching IDF 06_Audio_Test.
+/* ESP32-C5-Touch-AMOLED-1.8: record first, then play.
  * Uses the bundled Espressif codec driver; no third-party Arduino library.
  */
 #include <Arduino.h>
@@ -10,7 +10,7 @@
 
 #define AUDIO_TEST_SAMPLE_RATE   24000
 #define AUDIO_TEST_FRAME_SAMPLES 240
-#define AUDIO_TEST_VOLUME        60
+#define AUDIO_TEST_VOLUME        100
 #define AUDIO_TEST_MIC_GAIN_DB   18.0f
 #define I2C_SDA_PIN              GPIO_NUM_8
 #define I2C_SCL_PIN              GPIO_NUM_9
@@ -30,7 +30,9 @@ static i2c_master_dev_handle_t expander;
 static i2s_chan_handle_t tx_channel, rx_channel;
 static esp_codec_dev_handle_t codec;
 static bool audio_ready;
-static int16_t pcm[AUDIO_TEST_FRAME_SAMPLES];
+static int16_t pcm[AUDIO_TEST_FRAME_SAMPLES * 2];
+static int16_t *recording;
+constexpr size_t frames = AUDIO_TEST_SAMPLE_RATE * 2;
 
 static bool expander_update_bits(uint8_t reg, uint8_t mask, uint8_t value)
 {
@@ -139,60 +141,65 @@ static bool init_audio()
     esp_codec_dev_sample_info_t format = {};
     format.sample_rate = AUDIO_TEST_SAMPLE_RATE;
     format.bits_per_sample = 16;
-    format.channel = 1;
-    format.channel_mask = ESP_CODEC_DEV_MAKE_CHANNEL_MASK(0); // Left ADC; right is DAC reference.
+    format.channel = 2;
+    format.channel_mask = 0; // Left ADC; right is DAC reference.
     if (!check_result(esp_codec_dev_open(codec, &format), "Open codec") ||
         !check_result(esp_codec_dev_set_out_vol(codec, AUDIO_TEST_VOLUME), "Set volume") ||
         !check_result(esp_codec_dev_set_in_gain(codec, AUDIO_TEST_MIC_GAIN_DB), "Set mic gain") ||
         !check_result(esp_codec_dev_write(codec, pcm, sizeof(pcm)), "Prime silence")) return false;
-    return set_poweramp(true);
+    return check_result(esp_codec_dev_set_out_mute(codec, true), "Mute");
 }
 
 void setup()
 {
     Serial.begin(115200);
     delay(500);
-    Serial.println("Audio_Test: ES8311 microphone -> speaker");
-    audio_ready = init_audio();
+    Serial.println("Audio_Test: ES8311 record then play");
+    recording = (int16_t *)ps_malloc(frames * sizeof(int16_t));
+    if (!recording) Serial.println("Enable PSRAM");
+    audio_ready = recording && init_audio();
     if (!audio_ready) {
         stop_audio();
         return;
     }
     Serial.printf("24000 Hz mono PCM16, volume=%d, mic gain=%.1f dB\n", AUDIO_TEST_VOLUME, AUDIO_TEST_MIC_GAIN_DB);
     Serial.println("DIN=23 DOUT=26 BCLK=25 WS=24; no MCLK; PA=TCA9554 P3");
-    Serial.println("Keep speaker away from microphone to avoid feedback");
+    Serial.println("Capturing left channel, playing on both channels");
+}
+
+static bool test_cycle()
+{
+    // Drain stale RX data accumulated during playback with PA off.
+    delay(250);
+    for (int i = 0; i < 20; ++i)
+        if (!check_result(esp_codec_dev_read(codec, pcm, sizeof(pcm)), "Flush RX")) return false;
+    Serial.println("REC 2s");
+    int peak = 0, clipped = 0;
+    uint32_t sum = 0;
+    for (size_t pos = 0; pos < frames; pos += AUDIO_TEST_FRAME_SAMPLES) {
+        if (!check_result(esp_codec_dev_read(codec, pcm, sizeof(pcm)), "Record")) return false;
+        for (size_t i = 0; i < AUDIO_TEST_FRAME_SAMPLES; ++i) {
+            int sample = recording[pos + i] = pcm[2*i];
+            int mag = abs(sample);
+            if (mag > peak) peak = mag;
+            sum += mag;
+            if (mag >= 32760) ++clipped;
+        }
+    }
+    Serial.printf("PLAY 2s peak=%d mean_abs=%u clipped=%d\n", peak, unsigned(sum / frames), clipped);
+    if (!check_result(esp_codec_dev_set_out_mute(codec, false), "Unmute") || !set_poweramp(true)) return false;
+    delay(30);
+    for (size_t pos = 0; pos < frames; pos += AUDIO_TEST_FRAME_SAMPLES) {
+        for (size_t i = 0; i < AUDIO_TEST_FRAME_SAMPLES; ++i)
+            pcm[2*i] = pcm[2*i+1] = recording[pos+i];
+        if (!check_result(esp_codec_dev_write(codec, pcm, sizeof(pcm)), "Play")) return false;
+    }
+    delay(120);
+    return set_poweramp(false) && check_result(esp_codec_dev_set_out_mute(codec, true), "Mute");
 }
 
 void loop()
 {
-    if (!audio_ready) {
-        delay(1000);
-        return;
-    }
-    if (!check_result(esp_codec_dev_read(codec, pcm, sizeof(pcm)), "Microphone read")) {
-        stop_audio();
-        return;
-    }
-    static uint32_t peak, clipped, sample_count, last_log;
-    static uint64_t magnitude_sum;
-    for (size_t i = 0; i < AUDIO_TEST_FRAME_SAMPLES; ++i) {
-        int32_t sample = pcm[i];
-        uint32_t magnitude = sample < 0 ? -sample : sample;
-        if (magnitude > peak) peak = magnitude;
-        magnitude_sum += magnitude;
-        if (magnitude >= 32760) ++clipped;
-    }
-    sample_count += AUDIO_TEST_FRAME_SAMPLES;
-    if (!check_result(esp_codec_dev_write(codec, pcm, sizeof(pcm)), "Speaker write")) {
-        stop_audio();
-        return;
-    }
-    uint32_t now = millis();
-    if (now - last_log >= 1000) {
-        Serial.printf("Mic peak=%lu/32768, mean_abs=%lu, clipped=%lu\n",
-                      (unsigned long)peak, (unsigned long)(magnitude_sum / sample_count), (unsigned long)clipped);
-        peak = clipped = sample_count = 0;
-        magnitude_sum = 0;
-        last_log = now;
-    }
+    if (!audio_ready) delay(1000);
+    else if (!test_cycle()) stop_audio();
 }

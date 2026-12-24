@@ -1,5 +1,0 @@
-board: esp32_c5_touch_amoled_1_8
-chip: esp32c5
-version: 1.0.0
-description: "Waveshare ESP32-C5-Touch-AMOLED-1.8 (16 MB Flash, 8 MB PSRAM)"
-manufacturer: "Waveshare"

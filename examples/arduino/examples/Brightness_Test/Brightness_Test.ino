@@ -76,26 +76,36 @@
 #define TCA9554_ADDR       0x20
 #define EXP_PIN_LCD_RST    1
 
+static void haltTest(const char *reason)
+{
+    Serial.println(reason);
+    while (true) delay(1000);
+}
+
 class Tca9554 {
 public:
     bool begin(TwoWire &w) {
         _w = &w;
-        return writeReg(0x03, 0xF1) == 0;      // P1/P2/P3 as outputs
+        // Preload P1 reset high, P2 SD deselected, P3 amplifier off.
+        uint8_t out = readReg(0x01);
+        uint8_t cfg = readReg(0x03);
+        return writeReg(0x01, (out | 0x06) & ~0x08) == 0 &&
+               writeReg(0x03, cfg & ~0x0E) == 0;
     }
     void pinOutput(uint8_t pin, uint8_t level) {
         uint8_t out = readReg(0x01);
         if (level) out |=  (1 << pin);
         else       out &= ~(1 << pin);
-        writeReg(0x01, out);
+        if (writeReg(0x01, out)) haltTest("TCA9554 write failed");
     }
 private:
     TwoWire *_w;
     uint8_t readReg(uint8_t reg) {
         _w->beginTransmission(TCA9554_ADDR);
         _w->write(reg);
-        _w->endTransmission();
-        _w->requestFrom(TCA9554_ADDR, (uint8_t)1);
-        return _w->available() ? _w->read() : 0xFF;
+        if (_w->endTransmission(false) != 0 || _w->requestFrom(TCA9554_ADDR, (uint8_t)1) != 1)
+            haltTest("TCA9554 read failed");
+        return _w->read();
     }
     uint8_t writeReg(uint8_t reg, uint8_t val) {
         _w->beginTransmission(TCA9554_ADDR);
@@ -211,6 +221,7 @@ static bool displayInit()
     /* 2. Given once per finished DMA color transaction (at most 2 chunks
        per frame; counting headroom of 16) */
     s_xferSem = xSemaphoreCreateCounting(16, 0);
+    if (!s_xferSem) return false;
 
     /* 3. esp_lcd QSPI panel IO: 40MHz / queue depth 10 / quad_mode, same as BSP */
     esp_lcd_panel_io_spi_config_t ioCfg =
@@ -254,6 +265,7 @@ static bool displayInit()
 
     /* 6. TE GPIO: input with pull-down, interrupt on rising edge */
     s_vsyncSem = xSemaphoreCreateBinary();
+    if (!s_vsyncSem) return false;
     gpio_config_t teCfg = {};
     teCfg.pin_bit_mask = 1ULL << LCD_TE_PIN;
     teCfg.mode = GPIO_MODE_INPUT;
@@ -269,7 +281,7 @@ static bool displayInit()
         Serial.printf("gpio_install_isr_service failed 0x%x\n", ret);
         return false;
     }
-    gpio_isr_handler_add((gpio_num_t)LCD_TE_PIN, tearIsrHandler, NULL);
+    if (gpio_isr_handler_add((gpio_num_t)LCD_TE_PIN, tearIsrHandler, NULL) != ESP_OK) return false;
     s_teEnabled = true;
 
     /* 7. Drain trans-done events from the init commands, then check TE liveness */
@@ -309,15 +321,15 @@ static void flushFrameBuffer(uint16_t *buffer)
     while (y < LCD_HEIGHT) {
         uint16_t lines = (LCD_HEIGHT - y > transferLines) ?
                          transferLines : (LCD_HEIGHT - y);
-        esp_lcd_panel_draw_bitmap(
+        if (esp_lcd_panel_draw_bitmap(
             s_panel, 0, y, LCD_WIDTH, y + lines,
-            buffer + ((size_t)y * LCD_WIDTH));
+            buffer + ((size_t)y * LCD_WIDTH)) != ESP_OK) haltTest("LCD draw failed");
         y += lines;
         chunkCount++;
     }
 
     while (chunkCount-- > 0) {
-        waitXferDone(100);
+        if (!waitXferDone(100)) haltTest("LCD DMA timeout");
     }
 }
 
@@ -337,8 +349,8 @@ void setup()
     Serial.println("Brightness_Test: full-screen white, brightness sweep");
 
     // I2C expander: hard-reset the panel first
-    Wire.begin(IIC_SDA, IIC_SCL, 400000);
-    ioExp.begin(Wire);
+    if (!Wire.begin(IIC_SDA, IIC_SCL, 400000) || !ioExp.begin(Wire))
+        haltTest("TCA9554 init failed");
     lcdHardwareReset();
 
     if (!displayInit()) {

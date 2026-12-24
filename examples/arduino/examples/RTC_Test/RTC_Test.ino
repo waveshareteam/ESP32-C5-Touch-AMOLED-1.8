@@ -9,9 +9,7 @@
  * Library: SensorLib by lewisxhe (search "SensorLib" in Library Manager)
  * Board package: esp32 by Espressif >= v3.2.0
  *
- * Note: keep SET_TIME_ONCE at 1 for one flash to set the time, then put
- *       it back to 0 and reflash, so every power cycle does not reset the
- *       clock again.
+ * Automatically seed an invalid clock from build time.
  */
 
 #include <Arduino.h>
@@ -22,7 +20,7 @@
 #define IIC_SCL       9
 #define IIC_FREQ_HZ   400000
 
-#define SET_TIME_ONCE   1     // 1 = write the time below on this boot, 0 = read only
+#define SET_TIME_ONCE   0     // 1 forces build time on every boot
 
 SensorPCF85063 rtc;
 
@@ -32,7 +30,10 @@ void setup()
     delay(300);
     Serial.println("RTC_Test: PCF85063");
 
-    Wire.begin(IIC_SDA, IIC_SCL, IIC_FREQ_HZ);
+    if (!Wire.begin(IIC_SDA, IIC_SCL, IIC_FREQ_HZ)) {
+        Serial.println("I2C init failed");
+        while (true) delay(1000);
+    }
 
     // Local SensorLib signature: begin(Wire, sda, scl); the PCF85063
     // address is fixed at 0x51
@@ -46,16 +47,20 @@ void setup()
     // resetting the bus to 100kHz; restore it here
     Wire.setClock(IIC_FREQ_HZ);
 
-#if SET_TIME_ONCE
-    // Arguments: year, month, day, hour, minute, second, weekday (0=Sun ... 6=Sat)
-    RTC_DateTime now(2026, 9, 18, 12, 0, 0, 5);
-    rtc.setDateTime(now);
-    Serial.println("RTC time has been set.");
-#endif
+    if (SET_TIME_ONCE || !rtc.isClockIntegrityGuaranteed()) {
+        rtc.setDateTime(RTC_DateTime(__DATE__, __TIME__));
+        Serial.println("RTC initialized from build time");
+    }
+
 }
 
 void loop()
 {
+    if (!rtc.isRunning() || !rtc.isClockIntegrityGuaranteed()) {
+        Serial.println("RTC invalid or stopped");
+        delay(1000);
+        return;
+    }
     RTC_DateTime t = rtc.getDateTime();
     // Local SensorLib keeps RTC_DateTime fields private; use the getters
     Serial.printf("PCF85063 time: %04u-%02u-%02u weekday=%u %02u:%02u:%02u\n",

@@ -21,3 +21,6 @@ release-dist/
 .roo/
 .cline/
 .aider*
+
+# Local merged test images
+/merged_firmware/

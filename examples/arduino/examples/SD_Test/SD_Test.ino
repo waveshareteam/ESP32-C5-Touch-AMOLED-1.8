@@ -24,8 +24,10 @@
 
 #include <Arduino.h>
 #include <Wire.h>
-#include <SPI.h>
+#include "driver/gpio.h"
 #include <stdio.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <string.h>
 
 #include "driver/spi_master.h"
@@ -44,26 +46,36 @@
 #define EXP_PIN_SD_CS    2
 
 /* ── TCA9554 ───────────────────────────────────────────────────── */
+static void haltTest(const char *reason)
+{
+    Serial.println(reason);
+    while (true) delay(1000);
+}
+
 class Tca9554 {
 public:
     bool begin(TwoWire &w) {
         _w = &w;
-        return writeReg(0x03, 0xF1) == 0;      // P1/P2/P3 as outputs
+        // Preload P1 reset high, P2 SD deselected, P3 amplifier off.
+        uint8_t out = readReg(0x01);
+        uint8_t cfg = readReg(0x03);
+        return writeReg(0x01, (out | 0x06) & ~0x08) == 0 &&
+               writeReg(0x03, cfg & ~0x0E) == 0;
     }
-    void writePin(uint8_t pin, uint8_t level) {
+    void pinOutput(uint8_t pin, uint8_t level) {
         uint8_t out = readReg(0x01);
         if (level) out |=  (1 << pin);
         else       out &= ~(1 << pin);
-        writeReg(0x01, out);
+        if (writeReg(0x01, out)) haltTest("TCA9554 write failed");
     }
 private:
     TwoWire *_w;
     uint8_t readReg(uint8_t reg) {
         _w->beginTransmission(TCA9554_ADDR);
         _w->write(reg);
-        _w->endTransmission();
-        _w->requestFrom(TCA9554_ADDR, (uint8_t)1);
-        return _w->available() ? _w->read() : 0xFF;
+        if (_w->endTransmission(false) != 0 || _w->requestFrom(TCA9554_ADDR, (uint8_t)1) != 1)
+            haltTest("TCA9554 read failed");
+        return _w->read();
     }
     uint8_t writeReg(uint8_t reg, uint8_t val) {
         _w->beginTransmission(TCA9554_ADDR);
@@ -79,40 +91,43 @@ static sdmmc_card_t *s_card = nullptr;
 /* Send >=74 clocks while CS is high to boot the SD card into SPI mode */
 static void sdSpiModePrelude()
 {
-    SPISettings settings(400000, MSBFIRST, SPI_MODE0);
-    SPI.beginTransaction(settings);
-    ioExp.writePin(EXP_PIN_SD_CS, 1);           // CS high
-    for (int i = 0; i < 10; ++i) {
-        SPI.transfer(0xFF);                      // 80 clocks
+    // Keep the LCD deselected. Only the IDF driver will own SPI2.
+    gpio_set_direction(GPIO_NUM_10, GPIO_MODE_OUTPUT);
+    gpio_set_level(GPIO_NUM_10, 1);
+    gpio_set_direction(GPIO_NUM_7, GPIO_MODE_OUTPUT);
+    gpio_set_level(GPIO_NUM_7, 1);
+    gpio_set_direction(GPIO_NUM_6, GPIO_MODE_OUTPUT);
+    gpio_set_level(GPIO_NUM_6, 0);
+    delay(5);
+    for (int i = 0; i < 80; ++i) {
+        delayMicroseconds(2);
+        gpio_set_level(GPIO_NUM_6, 1);
+        delayMicroseconds(2);
+        gpio_set_level(GPIO_NUM_6, 0);
     }
-    SPI.endTransaction();
-    ioExp.writePin(EXP_PIN_SD_CS, 0);           // CS low, keep asserted
+    ioExp.pinOutput(EXP_PIN_SD_CS, 0);
 }
 
-static void sdWriteReadTest()
+static bool sdWriteReadTest()
 {
-    const char *path = "/sdcard/arduino_sd_test.txt";
-    const char *payload = "ESP32-C5-Touch-AMOLED-1.8 SD card test OK!\r\n";
-
-    FILE *f = fopen(path, "w");
-    if (!f) {
-        Serial.println("FAILED to open file for write");
-        return;
+    const char *path = "/sdcard/SDTEST.TMP";
+    const char payload[] = "ESP32-C5-Touch-AMOLED-1.8 SD card test OK!\r\n";
+    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if (fd < 0) {
+        Serial.println("Cannot create SDTEST.TMP (existing file, full or read-only card)");
+        return false;
     }
-    fputs(payload, f);
-    fclose(f);
-    Serial.printf("Wrote %u bytes to %s\n", (unsigned)strlen(payload), path);
-
-    char line[128] = {0};
-    f = fopen(path, "r");
-    if (!f) {
-        Serial.println("FAILED to open file for read");
-        return;
-    }
-    if (fgets(line, sizeof(line), f)) {
-        Serial.printf("Read back: %s", line);
-    }
-    fclose(f);
+    char data[sizeof(payload)] = {};
+    bool ok = write(fd, payload, sizeof(payload)-1) == sizeof(payload)-1;
+    if (close(fd) != 0) ok = false;
+    FILE *f = fopen(path, "rb");
+    if (f) {
+        size_t count = fread(data, 1, sizeof(data), f);
+        ok = ok && !ferror(f) && count == sizeof(payload)-1 && !memcmp(data, payload, count);
+        if (fclose(f) != 0) ok = false;
+    } else ok = false;
+    if (remove(path) != 0) Serial.println("Cannot remove SDTEST.TMP");
+    return ok;
 }
 
 void setup()
@@ -122,18 +137,11 @@ void setup()
     Serial.println("SD_Test: SDSPI + TCA9554 CS");
 
     // 1. I2C expander: SD_CS as output, default high
-    Wire.begin(IIC_SDA, IIC_SCL, 400000);
-    ioExp.begin(Wire);
-    ioExp.writePin(EXP_PIN_SD_CS, 1);
+    if (!Wire.begin(IIC_SDA, IIC_SCL, 400000) || !ioExp.begin(Wire))
+        haltTest("TCA9554 init failed");
+    ioExp.pinOutput(EXP_PIN_SD_CS, 1);
 
-    // 2. Arduino SPI initializes SPI2_HOST (the same bus the IDF sdspi uses)
-    SPI.begin(SD_CLK, SD_MISO, SD_MOSI, -1);
-
-    // 3. Boot the SD card into SPI mode
     sdSpiModePrelude();
-
-    // 4. The bus was already initialized by Arduino SPI; a repeated
-    //    spi_bus_initialize returning INVALID_STATE is expected and fine
     spi_bus_config_t buscfg = {
         .mosi_io_num = SD_MOSI,
         .miso_io_num = SD_MISO,
@@ -143,8 +151,9 @@ void setup()
         .max_transfer_sz = 16 * 1024,
     };
     esp_err_t ret = spi_bus_initialize(SPI2_HOST, &buscfg, SPI_DMA_CH_AUTO);
-    if (ret != ESP_OK && ret != ESP_ERR_INVALID_STATE) {
+    if (ret != ESP_OK) {
         Serial.printf("spi_bus_initialize failed: 0x%x\n", ret);
+        ioExp.pinOutput(EXP_PIN_SD_CS, 1);
         return;
     }
 
@@ -159,7 +168,7 @@ void setup()
        libraries (link error) */
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
     host.slot = SPI2_HOST;
-    host.max_freq_khz = SDMMC_FREQ_DEFAULT;   // 20MHz; drop to SDMMC_FREQ_PROBING (400k) if unstable
+    host.max_freq_khz = SDMMC_FREQ_PROBING;
 
     sdspi_device_config_t slot = SDSPI_DEVICE_CONFIG_DEFAULT();
     slot.host_id = SPI2_HOST;
@@ -174,7 +183,7 @@ void setup()
     ret = esp_vfs_fat_sdspi_mount("/sdcard", &host, &slot, &mountCfg, &s_card);
     if (ret != ESP_OK) {
         Serial.printf("SD mount failed: 0x%x (%s)\n", ret, esp_err_to_name(ret));
-        ioExp.writePin(EXP_PIN_SD_CS, 1);
+        ioExp.pinOutput(EXP_PIN_SD_CS, 1);
         return;
     }
 
@@ -182,18 +191,14 @@ void setup()
     Serial.printf("Card size: %llu MB\n",
                   ((uint64_t)s_card->csd.capacity * s_card->csd.sector_size) / (1024 * 1024));
 
-    // 6. Read/write test
-    sdWriteReadTest();
-    Serial.println("SD test finished.");
+    bool passed = sdWriteReadTest();
+    esp_err_t unmount = esp_vfs_fat_sdcard_unmount("/sdcard", s_card);
+    ioExp.pinOutput(EXP_PIN_SD_CS, 1);
+    Serial.println(passed ? "SD write/read verified" : "SD write/read FAILED");
+    if (unmount != ESP_OK) Serial.println("SD unmount failed");
 }
 
 void loop()
 {
-    // The test runs once; keep CS asserted and print a heartbeat
-    static uint32_t last = 0;
-    if (millis() - last > 5000) {
-        last = millis();
-        Serial.println("SD card OK");
-    }
-    delay(100);
+    delay(1000);
 }

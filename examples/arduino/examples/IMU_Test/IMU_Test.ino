@@ -27,7 +27,10 @@ void setup()
     delay(300);
     Serial.println("IMU_Test: QMI8658");
 
-    Wire.begin(IIC_SDA, IIC_SCL, IIC_FREQ_HZ);
+    if (!Wire.begin(IIC_SDA, IIC_SCL, IIC_FREQ_HZ)) {
+        Serial.println("I2C init failed");
+        while (true) delay(1000);
+    }
 
     // SensorLib 0.4.x begin() takes no frequency parameter;
     // the 400kHz rate was set by Wire.begin() above
@@ -47,15 +50,19 @@ void setup()
                                  SensorQMI8658::ACC_ODR_500Hz,
                                  SensorQMI8658::LPF_MODE_0)) {
         Serial.println("config accelerometer failed");
+        while (true) delay(1000);
     }
     if (!qmi.configGyroscope(SensorQMI8658::GYR_RANGE_512DPS,
                              SensorQMI8658::GYR_ODR_448_4Hz,
                              SensorQMI8658::LPF_MODE_0)) {
         Serial.println("config gyroscope failed");
+        while (true) delay(1000);
     }
 
-    qmi.enableAccelerometer();
-    qmi.enableGyroscope();
+    if (!qmi.enableAccelerometer() || !qmi.enableGyroscope()) {
+        Serial.println("QMI8658 enable failed");
+        while (true) delay(1000);
+    }
     Serial.println("Accel + Gyro enabled");
 }
 

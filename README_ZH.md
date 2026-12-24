@@ -49,9 +49,17 @@ python -m esptool --chip esp32c5 --port COMx write_flash 0x0 firmware/ESP32-C5-T
 
 ### ESP-IDF
 
+每个例程都是独立工程。打开对应目录即可编译，首次构建需要联网下载组件。
+
 | 示例 | 功能 |
 | --- | --- |
-| [板载外设测试](examples/esp-idf/01_peripheral_tests/README_ZH.md) | 同一工程内切换六项测试，默认音频回环。 |
+| [01_Display_Test](examples/esp-idf/01_Display_Test/README_ZH.md) | CO5300 彩条和纯色显示 |
+| [02_IMU_Test](examples/esp-idf/02_IMU_Test/README_ZH.md) | QMI8658 加速度和陀螺仪 |
+| [03_RTC_Test](examples/esp-idf/03_RTC_Test/README_ZH.md) | PCF85063A 时间读写 |
+| [04_SD_Test](examples/esp-idf/04_SD_Test/README_ZH.md) | TF 卡挂载和文件读写 |
+| [05_Bat_Test](examples/esp-idf/05_Bat_Test/README_ZH.md) | AXP2101 电池和电源数据 |
+| [06_Audio_Test](examples/esp-idf/06_Audio_Test/README_ZH.md) | ES8311 麦克风到扬声器分段回环 |
+| [07_LVGL_Test](examples/esp-idf/07_LVGL_Test/README_ZH.md) | LVGL 9.5 官方 Widgets Demo |
 
 ### Arduino
 
@@ -63,16 +71,19 @@ python -m esptool --chip esp32c5 --port COMx write_flash 0x0 firmware/ESP32-C5-T
 | [RTC_Test](examples/arduino/examples/RTC_Test/README_ZH.md) | 读取 PCF85063 实时时钟的日期和时间。 |
 | [SD_Test](examples/arduino/examples/SD_Test/README_ZH.md) | 通过 SPI 挂载 microSD 卡并测试文件读写。 |
 | [Bat_Test](examples/arduino/examples/Bat_Test/README_ZH.md) | 读取 AXP2101 电源管理芯片的电池和充电信息。 |
-| [Audio_Test](examples/arduino/examples/Audio_Test/README_ZH.md) | 通过 ES8311 将麦克风声音回放至扬声器，采样格式为 24 kHz、16 位单声道。 |
+| [Audio_Test](examples/arduino/examples/Audio_Test/README_ZH.md) | ES8311 录音 2 秒、回放 2 秒，采样格式为 24 kHz、PCM16。 |
+| [LVGL_Test](examples/arduino/examples/LVGL_Test/README_ZH.md) | LVGL 9.5 官方 Widgets Demo，包含 Profile、Analytics 和 Shop 三个标签页。 |
 
 ## 🛠️ 开发环境
 
 | 框架 | 配置版本 | 示例数 |
 | --- | --- | ---: |
-| ESP-IDF | `v5.5.6`, `v6.0.3` | 1 |
-| Arduino-ESP32 | `3.3.10` | 7 |
+| ESP-IDF | `v5.5.6`, `v6.0.3` | 7 |
+| Arduino-ESP32 | `3.3.10` | 8 |
 
 ## 📚 资料
+
+- [原理图 (PDF)](hardware/schematic/ESP32-C5-Touch-AMOLED-1.8-schematic.pdf)
 
 - [ESP32-C5 数据手册](https://documentation.espressif.com/esp32-c5_datasheet_en.pdf)
 - [ESP-IDF 编程指南](https://docs.espressif.com/projects/esp-idf/zh_CN/stable/esp32c5/)

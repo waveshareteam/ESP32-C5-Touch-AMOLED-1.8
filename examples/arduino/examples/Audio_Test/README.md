@@ -4,7 +4,7 @@
 
 ## What It Does
 
-Loop microphone audio through the ES8311 to the speaker at 24 kHz with 16-bit mono samples.
+Record two seconds with the amplifier off, then play the recording through the ES8311 to the speaker at 24 kHz with 16-bit mono samples.
 
 ## Hardware Required
 
@@ -20,4 +20,5 @@ The speaker plays microphone input and the 115200-baud serial monitor reports `p
 
 ## Troubleshooting
 
-Keep `src/codec/` with the sketch. Lower volume if acoustic feedback occurs.
+Keep `src/codec/` with the sketch. Enable PSRAM and speak during REC.
+

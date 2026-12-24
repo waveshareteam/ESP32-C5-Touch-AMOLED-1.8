@@ -13,8 +13,5 @@
   "arduino": {
     "core": "3.3.10",
     "fqbn": "esp32:esp32:esp32c5:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=enabled,CDCOnBoot=cdc"
-  },
-  "board_manager": {
-    "board": "esp32_c5_touch_amoled_1_8"
   }
 }
